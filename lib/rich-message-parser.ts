@@ -253,6 +253,18 @@ const RICH_PATTERNS: {
         }),
     },
     {
+        // <tts:emotion>文字内容</tts> 或 <tts>文字内容</tts>
+        regex: /<tts(?::([a-zA-Z0-9_-]+))?>([\s\S]*?)<\/tts>/i,
+        build: (m) => ({
+            content: "",
+            mediaType: "audio" as const,
+            mediaData: {
+                label: m[2].trim(),
+                ...(m[1] ? { emotion: m[1].trim().toLowerCase() } : {}),
+            },
+        }),
+    },
+    {
         regex: /\[我向[^\]]+发起了语音通话\]/,
         build: () => ({ content: "", mediaType: "voice_call" as const }),
     },

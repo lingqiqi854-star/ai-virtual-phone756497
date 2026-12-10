@@ -223,18 +223,27 @@ function getSharedAudio(): HTMLAudioElement {
 function silentWavUrl(): string {
     // A few ms of 8-bit mono PCM silence — a valid source so play() actually
     // starts (and thus unlocks the element) on iOS.
-    const numSamples = 16;
+    // 采样率必须是宽带 44.1kHz：8kHz 的静音会把共享 <audio>（以及整个页面的
+    // 音频输出会话）建成窄带，导致随后播放的第一段语音发闷，要等会话重建才恢复。
+    const numSamples = 88; // ≈2ms @44.1kHz，够触发 play()
     const buffer = new ArrayBuffer(44 + numSamples);
     const view = new DataView(buffer);
     const writeStr = (off: number, s: string) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
     writeStr(0, "RIFF"); view.setUint32(4, 36 + numSamples, true); writeStr(8, "WAVE");
     writeStr(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
-    view.setUint16(22, 1, true); view.setUint32(24, 8000, true); view.setUint32(28, 8000, true);
+    view.setUint16(22, 1, true); view.setUint32(24, 44100, true); view.setUint32(28, 44100, true);
     view.setUint16(32, 1, true); view.setUint16(34, 8, true);
     writeStr(36, "data"); view.setUint32(40, numSamples, true);
     for (let i = 0; i < numSamples; i++) view.setUint8(44 + i, 128); // 8-bit silence = 128
     return URL.createObjectURL(new Blob([buffer], { type: "audio/wav" }));
 }
+
+// 一次触摸会连发 pointerdown/mousedown/touchend，以前每个事件都跑一遍解锁，
+// 音频会话被反复重建（耳机里一串"滴"）。限频 + 限总次数。
+const UNLOCK_THROTTLE_MS = 600;
+const UNLOCK_MAX_ATTEMPTS = 3;
+let _lastUnlockAt = 0;
+let _unlockAttempts = 0;
 
 /**
  * Unlock audio playback. Must run inside (or synchronously from) a user gesture.
@@ -243,6 +252,11 @@ function silentWavUrl(): string {
  */
 export function unlockAudioPlayback(): void {
     if (typeof window === "undefined") return;
+    if (_audioUnlocked || _unlockAttempts >= UNLOCK_MAX_ATTEMPTS) return;
+    const now = Date.now();
+    if (now - _lastUnlockAt < UNLOCK_THROTTLE_MS) return;
+    _lastUnlockAt = now;
+    _unlockAttempts++;
 
     // Primary path: resume the Web Audio context within the gesture. Once
     // resumed under a gesture, subsequent programmatic resume()s are allowed.

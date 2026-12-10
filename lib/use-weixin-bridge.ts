@@ -37,10 +37,9 @@ function ensureAudioCreated() {
     if (_keepAliveAudio) return;
     _keepAliveAudio = new Audio();
     // 生成 1 秒静音 WAV
-    // 采样率必须是 44.1kHz:这条循环媒体流会一直挂在页面上,8kHz 会把整个
-    // 标签页的输出链拖进窄带/通话通路,页面内所有声音(TTS 语音、音乐)的高频
-    // 被削掉,表现为整段发闷 —— iPhone/安卓外放与耳机都一样。用 44.1kHz
-    // 仍能拿到 "playing audio" 豁免,但不再污染音质。
+    // 采样率必须是宽带（44.1kHz）。曾经的 8kHz 会让 Android Chrome 的
+    // 页面级音频输出会话以 8kHz 建立，之后整页所有音频（语音气泡、通话、
+    // 漫卷）都走这条窄带混音 → 听起来发闷/糊，直到音频会话被重建才恢复。
     const sampleRate = 44100;
     const samples = sampleRate;
     const buf = new ArrayBuffer(44 + samples * 2);
@@ -62,11 +61,11 @@ function ensureAudioCreated() {
     // ±1 LSB 微噪声（约 -90dB，不可闻）：纯零波形会被 Chrome 判为"无声页面"，
     // 安卓后台 5 分钟后定时器被强节流（轮询延迟拉到分钟级）；有能量的音频
     // 可获得 "playing audio" 豁免。
-    // 内容用随机 ±1 的抖动噪声,不用 +1/-1 交替:交替样点在 44.1kHz 下正好是
-    // 22.05kHz(奈奎斯特频率),容易被输出端的低通/重采样整段滤掉,能量一旦归零
-    // 就重新被 Chrome 判成"无声页面";随机噪声是宽带的,过任何滤波都还有能量。
+    // 8kHz 下 ±1 交替是 4kHz 方波；44.1kHz 下同样交替会变成 22.05kHz，
+    // 被低通滤掉后接近全零（保活可能失效）。改用随机 ±1 抖动，能量摊到
+    // 全频带、幅度仍远低于可闻阈值。
     for (let i = 0; i < samples; i++) {
-        view.setInt16(44 + i * 2, Math.random() < 0.5 ? -1 : 1, true);
+        view.setInt16(44 + i * 2, Math.random() < 0.5 ? 1 : -1, true);
     }
     const blob = new Blob([buf], { type: "audio/wav" });
     _keepAliveAudio.src = URL.createObjectURL(blob);

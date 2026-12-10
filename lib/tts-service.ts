@@ -347,6 +347,18 @@ function playAudioBlobElement(blob: Blob): { promise: Promise<void>; abort: () =
  * Returns an abort function to stop playback early. Playback is sequential.
  */
 export function playAudioBlob(blob: Blob): { promise: Promise<void>; abort: () => void } {
+    // Android：走媒体元素而不是 Web Audio。两个原因：
+    // 1) 部分机型会把 AudioContext 的输出按非媒体流处理（窄带/语音类音效），
+    //    听感"发闷"；而 <audio> 走 STREAM_MUSIC，行为与系统播放器一致。
+    //    注意：内部录音抓到的 App 混音输出是清晰的，说明音频数据本身没问题，
+    //    问题出在输出流类型上。
+    // 2) 本函数结尾的 suspend() 是为 iOS 归还麦克风写的；Android 上每句都
+    //    suspend/resume 会让音频会话反复重建，耳机里听到一串"滴"。
+    // iOS 保持原有行为不变（SpeechRecognition 需要 suspend 归还音频会话）。
+    if (typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent)) {
+        return playAudioBlobElement(blob);
+    }
+
     const ctx = getAudioContext();
     if (!ctx) return playAudioBlobElement(blob);
 

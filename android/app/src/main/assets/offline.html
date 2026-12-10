@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>连不上服务器</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #000; color: #e6e6e6;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .wrap { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .box { max-width: 420px; width: 100%; }
+  h1 { font-size: 20px; margin: 0 0 12px; font-weight: 600; }
+  p { font-size: 14px; line-height: 1.7; color: #a0a0a0; margin: 0 0 16px; }
+  ul { font-size: 13px; line-height: 1.9; color: #8a8a8a; padding-left: 20px; margin: 0 0 24px; }
+  button { width: 100%; padding: 14px; font-size: 15px; border: 0; border-radius: 12px;
+    background: #2a2a2e; color: #fff; }
+  button:active { background: #3a3a40; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="box">
+      <h1>连不上服务器</h1>
+      <p>壳已经启动了，但没能加载到你部署的实例。</p>
+      <ul>
+        <li>手机是否联网</li>
+        <li>「Config.kt」里的 APP_URL 是否填对、外网能否打开</li>
+        <li>实例是否还在运行（Netlify / Vercel 上的部署是否成功）</li>
+        <li>如果用的是明文 http，需要额外开 cleartext 开关</li>
+      </ul>
+      <button type="button" onclick="retry()">重试</button>
+    </div>
+  </div>
+  <script>
+    function retry() {
+      if (window.AVP && window.AVP.reloadApp) {
+        window.AVP.reloadApp();
+      } else {
+        location.reload();
+      }
+    }
+  </script>
+</body>
+</html>
